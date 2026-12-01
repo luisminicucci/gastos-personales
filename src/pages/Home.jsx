@@ -9,11 +9,12 @@ export default function Home() {
   const entries = entriesForMonth(expenses, month);
   const futuro = month > currentMonth();
 
-  // Cuotas de tarjeta que quedan por pagar en los meses que vienen.
-  const proximas = [];
-  for (let k = month + 1; k <= month + 12; k++) {
-    const cuotas = entriesForMonth(expenses, k).filter((e) => e.cuota);
-    if (cuotas.length) proximas.push({ k, total: sum(cuotas), cant: cuotas.length });
+  // Lo que se paga con tarjeta de crédito cada mes (compras en 1 pago y cuotas), desde este mes y los 11 siguientes.
+  const tarjeta = [];
+  for (let k = month; k < month + 12; k++) {
+    const credito = entriesForMonth(expenses, k).filter((e) => e.method === 'Crédito');
+    const cuotas = credito.filter((e) => e.cuota).length;
+    if (credito.length) tarjeta.push({ k, total: sum(credito), unPago: credito.length - cuotas, cuotas });
   }
   const total = sum(entries);
   const budget = activeCategories.reduce((t, c) => t + Number(c.budget), 0);
@@ -71,14 +72,14 @@ export default function Home() {
             {entries.length === 0 && <p className="muted empty">{futuro ? 'No hay cuotas para pagar este mes.' : 'Todavía no hay gastos este mes. Tocá el + para cargar el primero.'}</p>}
             {entries.slice(0, 8).map((e) => <ExpenseRow key={e.id + (e.cuota || '')} e={e} />)}
           </section>
-          {proximas.length > 0 && (
+          {tarjeta.length > 0 && (
             <section className="card flush">
-              <div className="cardhead"><h2 className="cardtitle">Cuotas a pagar en los próximos meses</h2></div>
-              {proximas.map((p) => (
-                <button type="button" key={p.k} className="exprow" onClick={() => setMonth(p.k)}>
+              <div className="cardhead"><h2 className="cardtitle">Tarjeta de crédito mes a mes</h2></div>
+              {tarjeta.map((p) => (
+                <button type="button" key={p.k} className="exprow" onClick={() => setMonth(p.k)} disabled={p.k === month}>
                   <span className="grow col">
-                    <span className="exptitle">{monthLabel(p.k)}</span>
-                    <span className="muted small">{p.cant} {p.cant === 1 ? 'cuota' : 'cuotas'}</span>
+                    <span className="exptitle">{monthLabel(p.k)}{p.k === month && ' (este mes)'}</span>
+                    <span className="muted small">{[p.unPago && `${p.unPago} en 1 pago`, p.cuotas && `${p.cuotas} ${p.cuotas === 1 ? 'cuota' : 'cuotas'}`].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className="amount">{money(p.total)}</span>
                 </button>
