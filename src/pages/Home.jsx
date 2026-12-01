@@ -1,12 +1,20 @@
 import { Link } from 'react-router-dom';
 import { useStore } from '../store.jsx';
-import { daysLeft, entriesForMonth, money, sum, monthLabel } from '../lib.js';
+import { currentMonth, daysLeft, entriesForMonth, money, sum, monthLabel } from '../lib.js';
 import { Avatar, Bar, Icon, MonthPicker } from '../ui.jsx';
 import { ExpenseRow, PendingRecurring } from '../rows.jsx';
 
 export default function Home() {
-  const { me, members, expenses, month, activeCategories, family } = useStore();
+  const { me, members, expenses, month, setMonth, activeCategories, family } = useStore();
   const entries = entriesForMonth(expenses, month);
+  const futuro = month > currentMonth();
+
+  // Cuotas de tarjeta que quedan por pagar en los meses que vienen.
+  const proximas = [];
+  for (let k = month + 1; k <= month + 12; k++) {
+    const cuotas = entriesForMonth(expenses, k).filter((e) => e.cuota);
+    if (cuotas.length) proximas.push({ k, total: sum(cuotas), cant: cuotas.length });
+  }
   const total = sum(entries);
   const budget = activeCategories.reduce((t, c) => t + Number(c.budget), 0);
   const left = daysLeft(month);
@@ -33,7 +41,7 @@ export default function Home() {
       <MonthPicker />
 
       <section className="hero">
-        <span className="hero-sub">Gastado en {monthLabel(month)}</span>
+        <span className="hero-sub">{futuro ? 'A pagar en' : 'Gastado en'} {monthLabel(month)}</span>
         <div className="row gap8 baseline wrap">
           <span className="hero-num">{money(total)}</span>
           {budget > 0 && <span className="hero-sub">de {money(budget)}</span>}
@@ -54,15 +62,29 @@ export default function Home() {
 
       <div className="homegrid">
         <div className="stack16">
-          <PendingRecurring />
+          {!futuro && <PendingRecurring />}
           <section className="card flush">
             <div className="row between cardhead">
-              <h2 className="cardtitle">Últimos gastos</h2>
+              <h2 className="cardtitle">{futuro ? 'Cuotas de este mes' : 'Últimos gastos'}</h2>
               <Link to="/movimientos" className="small strong">Ver todos</Link>
             </div>
-            {entries.length === 0 && <p className="muted empty">Todavía no hay gastos este mes. Tocá el + para cargar el primero.</p>}
+            {entries.length === 0 && <p className="muted empty">{futuro ? 'No hay cuotas para pagar este mes.' : 'Todavía no hay gastos este mes. Tocá el + para cargar el primero.'}</p>}
             {entries.slice(0, 8).map((e) => <ExpenseRow key={e.id + (e.cuota || '')} e={e} />)}
           </section>
+          {proximas.length > 0 && (
+            <section className="card flush">
+              <div className="cardhead"><h2 className="cardtitle">Cuotas a pagar en los próximos meses</h2></div>
+              {proximas.map((p) => (
+                <button type="button" key={p.k} className="exprow" onClick={() => setMonth(p.k)}>
+                  <span className="grow col">
+                    <span className="exptitle">{monthLabel(p.k)}</span>
+                    <span className="muted small">{p.cant} {p.cant === 1 ? 'cuota' : 'cuotas'}</span>
+                  </span>
+                  <span className="amount">{money(p.total)}</span>
+                </button>
+              ))}
+            </section>
+          )}
         </div>
         <div className="stack16 desktop-only">
           <section className="card stack12">
